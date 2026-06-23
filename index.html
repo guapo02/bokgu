@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#EFF2ED">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="복구장부">
+<meta name="description" content="호월 봇 복구 계산기 — 포인트수정·가방속성·이체 명령을 자동 생성">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231B261F'/%3E%3Ctext x='32' y='44' font-size='38' text-anchor='middle' fill='%23A9831E' font-family='monospace' font-weight='bold'%3E%F0%9F%85%9F%3C/text%3E%3C/svg%3E">
+<link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231B261F'/%3E%3Ctext x='32' y='46' font-size='40' text-anchor='middle' fill='%23A9831E' font-family='monospace' font-weight='bold'%3EP%3C/text%3E%3C/svg%3E">
+<title>호월 복구 장부</title>
+<style>
+  :root{
+    --paper:#EFF2ED;--card:#FFFFFF;--ink:#1B261F;--ink-soft:#5C6862;--ink-faint:#909A93;
+    --rule:#DBE1D7;--rule-strong:#C3CCBE;--point:#A9831E;--point-bg:#FBF3DC;--point-line:#E8D49B;
+    --recover:#2E8B68;--recover-bg:#E4F2EB;--item:#2F6FA8;--item-bg:#E3EEF7;--item-line:#BCD6EC;
+    --fee:#9A3B4E;--fee-bg:#F8E6EA;--fee-line:#E6BECA;
+    --alert:#C0512B;--alert-bg:#FBE9E1;--focus:#3E7C5E;
+    --shadow:0 1px 2px rgba(27,38,31,.06),0 8px 24px rgba(27,38,31,.07);
+    --mono:ui-monospace,"SF Mono",Menlo,"Cascadia Mono","Roboto Mono",monospace;
+    --sans:"Pretendard",-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic","Segoe UI",sans-serif;
+    --serif:"Noto Serif KR",Georgia,"Nanum Myeongjo",serif;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.5;padding:0 0 150px;-webkit-text-size-adjust:100%;}
+  .wrap{max-width:680px;margin:0 auto;padding:0 16px}
+  header{padding:26px 16px 16px;max-width:680px;margin:0 auto;}
+  .eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 6px;}
+  h1{font-family:var(--serif);font-weight:700;font-size:27px;margin:0;letter-spacing:-.01em;display:flex;align-items:baseline;gap:10px;}
+  h1 .p{color:var(--point);font-family:var(--mono);font-size:22px}
+  .sub{color:var(--ink-soft);font-size:13px;margin:8px 0 0}
+  .tabs{display:flex;gap:2px;max-width:680px;margin:8px auto 0;padding:0 12px;overflow-x:auto;scrollbar-width:none;}
+  .tabs::-webkit-scrollbar{display:none}
+  .tab{flex:0 0 auto;border:none;background:transparent;font-family:var(--sans);font-size:13.5px;font-weight:600;color:var(--ink-soft);padding:11px 10px;cursor:pointer;border-bottom:2.5px solid transparent;white-space:nowrap;}
+  .tab[aria-selected="true"]{color:var(--ink);border-bottom-color:var(--point)}
+  .tab.fee[aria-selected="true"]{border-bottom-color:var(--fee);color:var(--fee)}
+  .panel{display:none;animation:fade .2s ease}
+  .panel.on{display:block}
+  @keyframes fade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+  .card{background:var(--card);border-radius:14px;box-shadow:var(--shadow);padding:16px;margin:14px 0;}
+  .card h2{font-size:13px;font-weight:700;margin:0 0 3px;letter-spacing:-.01em;}
+  .card .hint{font-size:12px;color:var(--ink-soft);margin:0 0 14px;line-height:1.45}
+  .row{display:grid;gap:8px;align-items:center;grid-template-columns:1fr 116px 70px auto;padding:9px 0;border-bottom:1px solid var(--rule);}
+  .row:last-of-type{border-bottom:none}
+  label.fld{display:block}
+  .fld .cap{font-family:var(--mono);font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--ink-faint);margin:0 0 3px;}
+  input,select{width:100%;font-family:var(--sans);font-size:14.5px;color:var(--ink);background:#FAFBF9;border:1px solid var(--rule-strong);border-radius:9px;padding:10px 10px;outline:none;appearance:none;-webkit-appearance:none;}
+  input.num{font-family:var(--mono);text-align:right;letter-spacing:.01em}
+  input:focus,select:focus{border-color:var(--focus);background:#fff;box-shadow:0 0 0 3px rgba(62,124,94,.12)}
+  select{background-image:url("data:image/svg+xml;charset=utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='11' height='7' viewBox='0 0 11 7'%3E%3Cpath d='M1 1l4.5 4.5L10 1' stroke='%235C6862' stroke-width='1.6' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 10px center;padding-right:28px}
+  .sub-total{font-family:var(--mono);font-size:13.5px;text-align:right;color:var(--point);font-weight:600;min-width:96px;}
+  .x{border:none;background:transparent;color:var(--ink-faint);font-size:18px;cursor:pointer;padding:4px 6px;line-height:1;border-radius:7px;}
+  .x:hover{background:var(--alert-bg);color:var(--alert)}
+  .btn{font-family:var(--sans);font-weight:600;font-size:13.5px;cursor:pointer;border-radius:9px;padding:10px 14px;border:1px solid transparent;}
+  .btn-ghost{background:transparent;border-color:var(--rule-strong);color:var(--ink-soft)}
+  .btn-ghost:hover{border-color:var(--focus);color:var(--ink)}
+  .btn-add{width:100%;margin-top:10px;background:transparent;border:1.5px dashed var(--rule-strong);color:var(--ink-soft);padding:12px;}
+  .btn-add:hover{border-color:var(--focus);color:var(--focus)}
+  .btn-fill{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .btn-fill:hover{background:#0f1813}
+  .btn-recover{background:var(--recover);color:#fff;border-color:var(--recover)}
+  .btn-item{background:var(--item);color:#fff;border-color:var(--item)}
+  .btn-fee{background:var(--fee);color:#fff;border-color:var(--fee)}
+  .field-grid{display:grid;gap:12px;grid-template-columns:1fr 1fr}
+  .field-grid.three{grid-template-columns:1fr 1fr 1fr}
+  .out-line{display:flex;justify-content:space-between;align-items:baseline;padding:11px 0;border-top:1px solid var(--rule);margin-top:4px;}
+  .out-line .k{font-size:13px;color:var(--ink-soft)}
+  .out-line .v{font-family:var(--mono);font-size:16px;font-weight:700}
+  .out-line .v.pt{color:var(--point)}.out-line .v.it{color:var(--item)}.out-line .v.fee{color:var(--fee)}.out-line .v.al{color:var(--alert)}
+  textarea{width:100%;font-family:var(--mono);font-size:12.5px;line-height:1.55;color:var(--ink);background:#FAFBF9;border:1px solid var(--rule-strong);border-radius:10px;padding:12px;min-height:120px;resize:vertical;outline:none;}
+  textarea:focus{border-color:var(--focus);background:#fff;box-shadow:0 0 0 3px rgba(62,124,94,.12)}
+  .parsed-head{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:baseline;padding:12px;background:var(--point-bg);border:1px solid var(--point-line);border-radius:10px;margin:12px 0;}
+  .parsed-head .nm{font-weight:700;font-size:15px}
+  .parsed-head .pt{font-family:var(--mono);color:var(--point);font-weight:700}
+  .parsed-head small{color:var(--ink-soft);font-size:11px}
+  .item-list{margin:0;padding:0;list-style:none;max-height:280px;overflow:auto;border:1px solid var(--rule);border-radius:10px}
+  .item-list li{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:9px 12px;border-bottom:1px solid var(--rule);font-size:13px;}
+  .item-list li:last-child{border-bottom:none}
+  .item-list .no{font-family:var(--mono);color:var(--ink-faint);font-size:11px;margin-right:6px}
+  .item-list .qy{font-family:var(--mono);color:var(--ink-soft);font-size:12.5px}
+  .item-list button{border:1px solid var(--rule-strong);background:#fff;border-radius:7px;font-size:11px;padding:5px 9px;cursor:pointer;color:var(--item);font-weight:600;white-space:nowrap;}
+  .item-list button:hover{border-color:var(--item);background:var(--item-bg)}
+  details.settings{margin:14px 0}
+  details.settings summary{cursor:pointer;font-size:12.5px;color:var(--ink-soft);font-weight:600;list-style:none;display:flex;align-items:center;gap:6px;padding:4px 0;}
+  details.settings summary::-webkit-details-marker{display:none}
+  details.settings summary::before{content:"⚙";font-size:13px}
+  .preset-row{display:grid;grid-template-columns:1fr 130px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule);}
+  .preset-row:last-child{border-bottom:none}
+  .preset-row span{font-size:13px}
+  .ledger{position:fixed;left:0;right:0;bottom:0;background:var(--card);border-top:1px solid var(--rule-strong);box-shadow:0 -4px 20px rgba(27,38,31,.08);z-index:40;}
+  .ledger-inner{max-width:680px;margin:0 auto;padding:12px 16px calc(12px + env(safe-area-inset-bottom))}
+  .ledger-top{display:flex;justify-content:space-between;align-items:center;cursor:pointer}
+  .ledger-top .lbl{font-size:11px;font-family:var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--ink-faint)}
+  .ledger-top .cnt{color:var(--ink-soft);font-size:12px;margin-left:6px}
+  .ledger-top .grand{font-family:var(--mono);font-size:20px;font-weight:700;color:var(--point)}
+  .ledger-body{display:none;margin-top:10px}
+  .ledger.open .ledger-body{display:block}
+  .ledger-items{margin:0 0 10px;padding:0;list-style:none;max-height:30vh;overflow:auto}
+  .ledger-items li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--rule);font-size:13px;}
+  .ledger-items .desc{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ledger-items .badge{font-family:var(--mono);font-size:9px;letter-spacing:.06em;padding:2px 6px;border-radius:5px;margin-right:7px;vertical-align:middle}
+  .ledger-items .badge.pt{background:var(--point-bg);color:var(--point)}
+  .ledger-items .badge.it{background:var(--item-bg);color:var(--item)}
+  .ledger-items .amt{font-family:var(--mono);font-weight:600}
+  .ledger-items .amt.pt{color:var(--point)}.ledger-items .amt.it{color:var(--item)}
+  .cmd-zone{display:grid;gap:8px;grid-template-columns:1fr;margin-top:4px}
+  .cmd-box{display:flex;align-items:center;gap:8px;background:#10180F;border-radius:10px;padding:11px 12px;}
+  .cmd-box code{flex:1;font-family:var(--mono);font-size:13.5px;color:#D6E5D2;overflow-x:auto;white-space:pre;letter-spacing:.01em;}
+  .cmd-box .copy{border:none;background:#2a3a26;color:#cfe6c8;border-radius:7px;padding:7px 11px;font-size:12px;font-weight:600;cursor:pointer;font-family:var(--sans);white-space:nowrap;align-self:flex-start}
+  .cmd-box .copy:active,.cmd-box .copy.done{background:var(--recover);color:#fff}
+  .nick-row{display:flex;gap:8px;margin-bottom:8px}
+  .nick-row input{flex:1}
+  .clear-all{border:none;background:transparent;color:var(--alert);font-size:12px;font-weight:600;cursor:pointer;padding:6px 0}
+  .copyall{border:1px solid var(--rule-strong);background:transparent;color:var(--ink-soft);font-size:12px;font-weight:600;cursor:pointer;padding:6px 10px;border-radius:7px}
+  .empty-note{color:var(--ink-faint);font-size:12.5px;text-align:center;padding:10px 0}
+  .toast{position:fixed;left:50%;bottom:104px;transform:translateX(-50%) translateY(10px);background:var(--ink);color:#fff;font-size:13px;font-weight:600;padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:60;}
+  .toast.show{opacity:1;transform:translateX(-50%) translateY(0)}
+  .policy{background:var(--recover-bg);border:1px solid #BFE0D1;border-radius:10px;padding:11px 13px;font-size:12px;color:#23624a;line-height:1.6;margin-bottom:14px;}
+  .policy b{color:#184d39}
+  .cmdnote{background:var(--item-bg);border:1px solid var(--item-line);border-radius:10px;padding:11px 13px;font-size:12px;color:#1f4f78;line-height:1.55;margin-bottom:14px;}
+  .cmdnote code{font-family:var(--mono);background:#fff;padding:1px 5px;border-radius:4px;font-size:11.5px}
+  .feenote{background:var(--fee-bg);border:1px solid var(--fee-line);border-radius:10px;padding:11px 13px;font-size:12px;color:#7d2c3d;line-height:1.6;margin-bottom:14px;}
+  .feenote b{color:#6a1f30}
+  .seg{display:flex;margin:12px 0 6px;border:1px solid var(--rule-strong);border-radius:9px;overflow:hidden}
+  .seg button{flex:1;border:none;background:#FAFBF9;font-family:var(--sans);font-size:13px;font-weight:600;color:var(--ink-soft);padding:10px 6px;cursor:pointer;border-right:1px solid var(--rule)}
+  .seg button:last-child{border-right:none}
+  .seg button.on{background:var(--ink);color:#fff}
+  /* 사용법 */
+  .help{max-width:680px;margin:6px auto 0;padding:0 16px}
+  .help details{background:#fff;border:1px solid var(--rule-strong);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
+  .help summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:14px 16px;font-size:13.5px;font-weight:700;color:var(--ink);}
+  .help summary::-webkit-details-marker{display:none}
+  .help summary .chev{color:var(--ink-faint);font-size:12px;transition:transform .2s}
+  .help details[open] summary .chev{transform:rotate(180deg)}
+  .help .body{padding:0 16px 16px;font-size:13px;color:var(--ink-soft);line-height:1.6}
+  .help .step{display:flex;gap:11px;padding:10px 0;border-top:1px solid var(--rule)}
+  .help .step .n{flex:0 0 22px;height:22px;border-radius:50%;background:var(--ink);color:#fff;font-family:var(--mono);font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-top:1px}
+  .help .step b{color:var(--ink)}
+  .help .cmds{margin-top:12px;background:#10180F;border-radius:10px;padding:12px 14px;font-family:var(--mono);font-size:12px;color:#D6E5D2;line-height:1.7}
+  .help .cmds .c{color:#9FD8C0}
+  .help h4{margin:16px 0 6px;font-size:12px;font-weight:700;color:var(--ink);letter-spacing:.02em}
+  .help ul{margin:6px 0 0;padding-left:18px}
+  .help li{margin:4px 0}
+  .help .tip{margin-top:12px;background:var(--point-bg);border:1px solid var(--point-line);border-radius:10px;padding:10px 12px;font-size:12px;color:#7a5f17;line-height:1.55}
+  @media(max-width:560px){
+    .row{grid-template-columns:1fr 96px 56px auto;gap:6px}
+    .field-grid,.field-grid.three{grid-template-columns:1fr}
+    h1{font-size:23px}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <p class="eyebrow">HOIWORLD · RECOVERY DESK</p>
+  <h1>복구 장부 <span class="p">🅟</span></h1>
+  <p class="sub">운영 규정 기준으로 계산·합산·콤마 자동. <b>/속성증가 · /가방속성</b>(복구)과 <b>/이체</b>(AS 비용) 명령을 만들어 줍니다.</p>
+</header>
+
+<nav class="tabs" role="tablist">
+  <button class="tab" role="tab" aria-selected="true" data-tab="gacha">뽑기 복구</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="item">아이템 복구</button>
+  <button class="tab fee" role="tab" aria-selected="false" data-tab="asfee">AS 복구비용</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="diff">차액(티켓)</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="reverse">포인트 역계산</button>
+  <button class="tab" role="tab" aria-selected="false" data-tab="parse">/정보 붙여넣기</button>
+</nav>
+
+<div class="help">
+  <details>
+    <summary>❓ 사용법 · 공유 방법 <span class="chev">▾</span></summary>
+    <div class="body">
+      <div class="step"><span class="n">1</span><span><b>/정보 붙여넣기</b> — 카톡에서 <b>/정보 [닉]</b> 결과를 복사해 ‘/정보 붙여넣기’ 탭에 붙여넣고 <b>분석하기</b>. 닉네임·현재 보유 포인트가 자동으로 채워지고, 가방 아이템은 ‘아이템 복구로’ 버튼으로 보낼 수 있어요.</span></div>
+      <div class="step"><span class="n">2</span><span><b>상황에 맞는 탭에서 숫자만 입력</b> —<br>· <b>뽑기 복구</b>: 복구 등급 외 나머지 갯수 → 10만포 환산<br>· <b>아이템 복구</b>: 잃은 아이템 번호·복구수량(최종수량 자동)<br>· <b>AS 복구비용</b>: 이용자 과실 청구(유저가 호이 남에게 지불)<br>· <b>차액(티켓)</b>: 정상가−청구가 × 갯수<br>· <b>포인트 역계산</b>: 있어야 할 절대값 세팅</span></div>
+      <div class="step"><span class="n">3</span><span><b>장부에서 명령어 복사</b> — 각 계산기의 ‘장부에 더하기’를 누르면 아래 <b>복구 장부</b>에 모입니다. 닉네임 확인하고 만들어진 명령어를 복사해 봇에 입력. <b>전체 복사</b>로 한 번에 가져갈 수 있어요.</span></div>
+
+      <div class="cmds">
+        <span class="c">/속성증가</span> 닉 point 금액 &nbsp;— 포인트 복구 지급(더하기)<br>
+        <span class="c">/속성감소</span> 닉 point 금액 &nbsp;— 포인트 회수(빼기)<br>
+        <span class="c">/포인트수정</span> 닉 값 &nbsp;— 절대값 덮어쓰기(오버플로 정정 등)<br>
+        <span class="c">/가방속성</span> 닉 번호 수량 &nbsp;— 아이템 복구(절대수량)<br>
+        <span class="c">/이체</span> 호이 남 비용 &nbsp;— AS 비용(이용자 과실, 유저가 지불)
+      </div>
+
+      <h4>공유 · 설치</h4>
+      <ul>
+        <li><b>카톡 공유</b> — 이 파일(복구장부.html)을 단톡방에 올리면, 받는 사람이 눌러 브라우저로 바로 열 수 있어요.</li>
+        <li><b>아이폰</b> — 반드시 <b>Safari</b>로 열어야 해요(카톡·크롬 브라우저엔 메뉴가 없음). 공유 버튼 <b>□↑</b> → 아래로 스크롤 → <b>‘홈 화면에 추가’</b>. 가장 확실한 건 온라인에 올려 <b>https 주소</b>로 여는 것.</li>
+        <li><b>안드로이드</b> — 크롬에서 ⋮ 메뉴 → ‘홈 화면에 추가 / 앱 설치’.</li>
+        <li><b>PC</b> — 즐겨찾기(북마크)에 추가하거나 파일을 더블클릭.</li>
+      </ul>
+      <div class="tip">🔒 인터넷 없이 동작하고, 입력한 값은 기기 밖으로 전송되지 않아요. 단가 설정·현재보유는 그 기기 브라우저에만 저장됩니다.</div>
+    </div>
+  </details>
+</div>
+
+<main class="wrap">
+
+  <!-- ===== 뽑기 복구 (시스템 오류 → 포인트 대체) ===== -->
+  <section class="panel on" id="gacha">
+    <div class="policy">
+      <b>복구 기준 (운영 규정)</b><br>
+      · 🐹 미니펫 — <b>초월·초월+·태초·태초+·창조·창세·엘리트</b>는 아이템 복구<br>
+      · 🖼 가구 — <b>시그니엘·그랑 루미에르·로열 루미에르</b>는 아이템 복구<br>
+      · 위 등급 외 <b>나머지</b>는 오픈 갯수만큼 <b>1개당 10만포</b> 대체 지급
+    </div>
+    <div class="card">
+      <h2>나머지 등급 → 포인트 대체</h2>
+      <p class="hint">복구 등급에 안 드는 나머지 갯수를 10만포로 환산합니다. → 장부에서 <b>/속성증가 닉 point 금액</b> 으로 나갑니다. (복구 등급은 ‘아이템 복구’ 탭에서 처리)</p>
+      <div id="gachaRows"></div>
+      <button class="btn btn-add" id="addGacha">+ 항목 추가</button>
+      <div class="out-line"><span class="k">소계</span><span class="v pt" id="gachaSum">🅟 0</span></div>
+      <button class="btn btn-recover" style="width:100%;margin-top:6px" id="gachaToLedger">장부에 더하기</button>
+    </div>
+    <details class="settings">
+      <summary>환산 단가 설정 (정책 바뀌면 여기서 수정)</summary>
+      <div class="card" style="margin-top:10px">
+        <div id="presetRows"></div>
+        <button class="btn btn-ghost" id="resetPresets" style="margin-top:10px">규정 기본값으로 되돌리기</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- ===== 아이템 복구 (→ /가방속성) ===== -->
+  <section class="panel" id="item">
+    <div class="cmdnote">
+      <b>/가방속성 닉 번호 수량</b> 은 수량을 <b>절대값으로 설정</b>합니다(추가 아님).<br>
+      그래서 <code>최종수량 = 현재수량 + 복구수량</code> 으로 자동 계산해요. 현재수량은 <b>/정보</b> 파서에서 가져오면 편합니다.
+    </div>
+    <div class="card">
+      <h2>아이템 되돌리기</h2>
+      <p class="hint">아이템 번호와 현재 수량을 넣고, 복구할 수량을 더하면 최종 수량이 나옵니다. → <b>/가방속성</b>으로 나갑니다.</p>
+      <div id="itemRows"></div>
+      <button class="btn btn-add" id="addItem">+ 항목 추가</button>
+      <button class="btn btn-item" style="width:100%;margin-top:10px" id="itemToLedger">장부에 더하기</button>
+    </div>
+  </section>
+
+  <!-- ===== AS 복구비용 (이용자 과실 → 유저가 호이 남에게 지불) ===== -->
+  <section class="panel" id="asfee">
+    <div class="feenote">
+      <b>이용자 본인 실수</b>(실수 판매·잘못된 사용·오입력·가방 초과 삭제 등) 복구는 <b>AS 비용 청구</b> 대상입니다.<br>
+      유저가 <b>/이체 호이 남 [비용]</b> 으로 지불합니다. 운영정책 위반 취득분은 복구·환산 대상이 아닙니다.
+    </div>
+    <div class="card">
+      <h2>AS 비용 청구서</h2>
+      <p class="hint">종류·등급·갯수를 고르면 규정 단가로 합산합니다. 유저에게 보낼 안내문과 <b>/이체 호이 남</b> 명령을 만들어줘요.</p>
+      <div id="feeRows"></div>
+      <button class="btn btn-add" id="addFee">+ 항목 추가</button>
+      <div class="out-line"><span class="k">청구 합계</span><span class="v fee" id="feeSum">🅟 0</span></div>
+      <div class="cmd-zone" id="feeCmdZone" style="margin-top:10px"></div>
+    </div>
+  </section>
+
+  <!-- ===== 차액 ===== -->
+  <section class="panel" id="diff">
+    <div class="card">
+      <h2>차액 × 갯수 (티켓 가격버그 등)</h2>
+      <p class="hint">개당 정상가와 실제 청구가를 넣으면 차액이 나옵니다. 구매 갯수만큼 곱해서 복구액을 계산해요.</p>
+      <div class="field-grid three">
+        <label class="fld"><span class="cap">정상가(개당)</span><input class="num" id="dNormal" inputmode="numeric" placeholder="4,284,000"></label>
+        <label class="fld"><span class="cap">청구가(개당)</span><input class="num" id="dCharged" inputmode="numeric" placeholder="4,709,080"></label>
+        <label class="fld"><span class="cap">구매 갯수</span><input class="num" id="dQty" inputmode="numeric" placeholder="13,564"></label>
+      </div>
+      <div class="out-line"><span class="k">개당 차액</span><span class="v" id="dPer">🅟 0</span></div>
+      <div class="out-line"><span class="k">총 복구액</span><span class="v pt" id="dTotal">🅟 0</span></div>
+      <button class="btn btn-recover" style="width:100%;margin-top:8px" id="diffToLedger">장부에 더하기</button>
+    </div>
+  </section>
+
+  <!-- ===== 역계산 ===== -->
+  <section class="panel" id="reverse">
+    <div class="card">
+      <h2>포인트 조정</h2>
+      <p class="hint">증감식이라 금액만 넣으면 됩니다. <b>회수</b>는 /속성감소, <b>추가</b>는 /속성증가, <b>직접</b>은 /포인트수정으로 절대값을 덮어써요(오버플로 정정 등).</p>
+      <div class="seg" id="rSeg">
+        <button type="button" data-mode="sub" class="on">− 회수</button>
+        <button type="button" data-mode="add">+ 추가</button>
+        <button type="button" data-mode="set">= 직접</button>
+      </div>
+      <label class="fld"><span class="cap" id="rAdjCap">회수할 금액</span><input class="num" id="rAdj" inputmode="numeric" placeholder="0"></label>
+      <div class="cmd-zone" id="revCmdZone" style="margin-top:14px"></div>
+    </div>
+  </section>
+
+  <!-- ===== /정보 파서 ===== -->
+  <section class="panel" id="parse">
+    <div class="card">
+      <h2>/정보 결과 붙여넣기</h2>
+      <p class="hint">카톡 <b>/정보</b> 응답을 통째로 붙여넣으면 닉네임·보유 포인트·가방 아이템(번호+수량)을 뽑아줍니다. ‘아이템 복구로’ 버튼이면 번호·현재수량이 그대로 넘어가요.</p>
+      <textarea id="parseInput" placeholder="• [🏆악어 남] 님의 종합 정보&#10;• 보유 포인트: 🅟4,433,675,172&#10;   1. 확성기📢 x 3&#10;   38. 펫던전 입장권🌋 x 12&#10;   ..."></textarea>
+      <button class="btn btn-fill" style="width:100%;margin-top:10px" id="doParse">분석하기</button>
+      <div id="parseResult"></div>
+    </div>
+  </section>
+
+</main>
+
+<div class="ledger" id="ledger">
+  <div class="ledger-inner">
+    <div class="ledger-top" id="ledgerTop">
+      <div><span class="lbl">복구 장부</span><span class="cnt" id="ledgerCount">· 0건</span></div>
+      <div class="grand" id="ledgerGrand">🅟 0</div>
+    </div>
+    <div class="ledger-body">
+      <ul class="ledger-items" id="ledgerItems"></ul>
+      <p class="empty-note" id="ledgerEmpty">아직 더한 항목이 없어요. 각 계산기에서 ‘장부에 더하기’를 눌러보세요. (AS 비용은 별도 탭)</p>
+      <div class="nick-row">
+        <input id="nick" placeholder="대상 닉네임 (예: 악어 남)">
+        <button class="copyall" id="copyAll">전체 복사</button>
+        <button class="clear-all" id="clearLedger">비우기</button>
+      </div>
+      <div class="cmd-zone" id="cmdZone"></div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(function(){
+  "use strict";
+  var PRESET_VER="2";
+  var mem={};
+  var store={get:function(k){try{var v=localStorage.getItem(k);return v===null?mem[k]:v;}catch(e){return mem[k];}},
+    set:function(k,v){try{localStorage.setItem(k,v);}catch(e){}mem[k]=v;}};
+  var fmt=function(n){n=Math.round(n||0);var s=Math.abs(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g,",");return (n<0?"-":"")+s;};
+  var unfmt=function(str){if(str==null)return 0;var n=parseInt(String(str).replace(/[^0-9-]/g,""),10);return isNaN(n)?0:n;};
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];});}
+  function cleanNick(raw){
+    if(raw==null)return "";
+    return String(raw)
+      .replace(/[\u200D\u2190-\u21FF\u2300-\u27BF\u2900-\u297F\u2B00-\u2BFF\uFE00-\uFE0F]/g,"") /* 이모지·기호·변형선택자 */
+      .replace(/[\u{1F000}-\u{1FAFF}]/gu,"")                                                    /* 이모지(보충면) */
+      .replace(/_[^]*$/,"")                                                                     /* _♛ 같은 서버 접미사 */
+      .replace(/\s+/g," ").trim();
+  }
+  function commaInput(el){var raw=el.value.replace(/[^0-9]/g,"");if(raw==="")return el.value="";el.value=fmt(parseInt(raw,10));}
+  function eok(n){ // 억 단위 보기 좋게
+    if(n>=100000000&&n%100000000===0)return (n/100000000)+"억";
+    return fmt(n);
+  }
+
+  /* ===== 단가 프리셋 (규정: 10만포 통일) ===== */
+  var DEFAULTS=[
+    {key:"mini",name:"미니펫 나머지",price:100000},
+    {key:"furni",name:"가구 나머지",price:100000},
+    {key:"custom",name:"직접 입력",price:0}
+  ];
+  function loadPresets(){
+    if(store.get("presets_v")!==PRESET_VER){store.set("presets_v",PRESET_VER);store.set("presets",JSON.stringify(DEFAULTS));return JSON.parse(JSON.stringify(DEFAULTS));}
+    try{var p=JSON.parse(store.get("presets"));if(p&&p.length)return p;}catch(e){}return JSON.parse(JSON.stringify(DEFAULTS));
+  }
+  var presets=loadPresets();
+  function savePresets(){store.set("presets",JSON.stringify(presets));}
+  function presetByKey(k){for(var i=0;i<presets.length;i++)if(presets[i].key===k)return presets[i];return presets[0];}
+
+  /* ===== AS 비용 등급표 (규정) ===== */
+  var AS_TIERS={
+    mini:[{n:"창조",p:5000000000},{n:"창세",p:3000000000},{n:"태초+",p:2000000000},{n:"태초",p:1000000000}],
+    furni:[{n:"로열 루미에르",p:5000000000},{n:"그랑 루미에르",p:3000000000},{n:"시그니엘",p:1500000000}]
+  };
+
+  /* 탭 */
+  var tabs=document.querySelectorAll(".tab");
+  tabs.forEach(function(t){t.addEventListener("click",function(){
+    tabs.forEach(function(x){x.setAttribute("aria-selected","false");});
+    t.setAttribute("aria-selected","true");
+    document.querySelectorAll(".panel").forEach(function(p){p.classList.remove("on");});
+    document.getElementById(t.dataset.tab).classList.add("on");
+  });});
+
+  /* ===== 뽑기 복구 ===== */
+  var gachaRows=document.getElementById("gachaRows");
+  function optionsHtml(sel){return presets.map(function(p){return '<option value="'+p.key+'"'+(p.key===sel?" selected":"")+'>'+p.name+'</option>';}).join("");}
+  function addGachaRow(){
+    var div=document.createElement("div");div.className="row";
+    div.innerHTML='<label class="fld"><span class="cap">항목</span><input class="g-name" placeholder="예: 미니펫 나머지"></label>'+
+      '<label class="fld"><span class="cap">단가</span><select class="g-grade">'+optionsHtml("mini")+'</select></label>'+
+      '<label class="fld"><span class="cap">갯수</span><input class="num g-qty" inputmode="numeric" placeholder="0"></label>'+
+      '<button class="x" title="삭제">×</button>';
+    gachaRows.appendChild(div);
+    var grade=div.querySelector(".g-grade"),qty=div.querySelector(".g-qty"),name=div.querySelector(".g-name"),customPrice=null;
+    function ensureCustom(){
+      if(grade.value==="custom"){if(!customPrice){customPrice=document.createElement("input");customPrice.className="num g-price";customPrice.inputMode="numeric";customPrice.placeholder="단가";
+        customPrice.addEventListener("input",function(){commaInput(customPrice);recalcGacha();});
+        var wrap=document.createElement("label");wrap.className="fld";wrap.style.gridColumn="1 / -1";wrap.innerHTML='<span class="cap">직접 단가(개당)</span>';wrap.appendChild(customPrice);div.appendChild(wrap);}}
+      else if(customPrice){customPrice.parentNode.remove();customPrice=null;}
+    }
+    div._price=function(){return grade.value==="custom"?unfmt(customPrice?customPrice.value:0):presetByKey(grade.value).price;};
+    div._name=function(){return name.value.trim()||(grade.value==="custom"?"직접입력":presetByKey(grade.value).name);};
+    div._qty=function(){return unfmt(qty.value);};
+    grade.addEventListener("change",function(){ensureCustom();recalcGacha();});
+    qty.addEventListener("input",function(){commaInput(qty);recalcGacha();});
+    name.addEventListener("input",recalcGacha);
+    div.querySelector(".x").addEventListener("click",function(){div.remove();recalcGacha();if(!gachaRows.children.length)addGachaRow();});
+    recalcGacha();
+  }
+  function recalcGacha(){
+    var sum=0;Array.prototype.forEach.call(gachaRows.children,function(div){var line=div._price()*div._qty();sum+=line;
+      var st=div.querySelector(".sub-inline");if(!st){st=document.createElement("div");st.className="sub-total sub-inline";div.insertBefore(st,div.querySelector(".x"));}st.textContent="🅟"+fmt(line);});
+    document.getElementById("gachaSum").textContent="🅟 "+fmt(sum);gachaRows._sum=sum;
+  }
+  document.getElementById("addGacha").addEventListener("click",addGachaRow);
+  document.getElementById("gachaToLedger").addEventListener("click",function(){
+    var sum=gachaRows._sum||0;if(sum<=0){toast("갯수를 먼저 입력해줘");return;}
+    var parts=[];Array.prototype.forEach.call(gachaRows.children,function(div){if(div._qty()>0)parts.push(div._name()+" "+fmt(div._qty())+"개");});
+    addLedger({type:"point",desc:"뽑기 복구 ("+parts.join(", ")+")",amount:sum});toast("장부에 더했어요");
+  });
+
+  /* 단가 설정 */
+  var presetRows=document.getElementById("presetRows");
+  function renderPresets(){
+    presetRows.innerHTML="";
+    presets.forEach(function(p){if(p.key==="custom")return;
+      var r=document.createElement("div");r.className="preset-row";r.innerHTML='<span>'+p.name+'</span>';
+      var inp=document.createElement("input");inp.className="num";inp.inputMode="numeric";inp.value=fmt(p.price);
+      inp.addEventListener("input",function(){commaInput(inp);p.price=unfmt(inp.value);savePresets();refreshGradeSelects();recalcGacha();});
+      r.appendChild(inp);presetRows.appendChild(r);});
+  }
+  function refreshGradeSelects(){Array.prototype.forEach.call(gachaRows.querySelectorAll(".g-grade"),function(sel){var cur=sel.value;sel.innerHTML=optionsHtml(cur);});}
+  document.getElementById("resetPresets").addEventListener("click",function(){
+    presets=JSON.parse(JSON.stringify(DEFAULTS));savePresets();renderPresets();refreshGradeSelects();recalcGacha();toast("규정 기본값으로 되돌렸어요");
+  });
+
+  /* ===== 아이템 복구 ===== */
+  var itemRows=document.getElementById("itemRows");
+  function addItemRow(opt){
+    opt=opt||{};
+    var div=document.createElement("div");div.className="row";div.style.gridTemplateColumns="58px 1fr 1fr 1fr auto";
+    div.innerHTML='<label class="fld"><span class="cap">번호</span><input class="num i-no" inputmode="numeric" placeholder="38"></label>'+
+      '<label class="fld"><span class="cap">아이템명</span><input class="i-name" placeholder="(메모용)"></label>'+
+      '<label class="fld"><span class="cap">현재수량</span><input class="num i-cur" inputmode="numeric" placeholder="0"></label>'+
+      '<label class="fld"><span class="cap">복구수량</span><input class="num i-add" inputmode="numeric" placeholder="0"></label>'+
+      '<button class="x" title="삭제">×</button>';
+    itemRows.appendChild(div);
+    var no=div.querySelector(".i-no"),nm=div.querySelector(".i-name"),cur=div.querySelector(".i-cur"),add=div.querySelector(".i-add");
+    if(opt.no!=null)no.value=opt.no;if(opt.name)nm.value=opt.name;if(opt.cur!=null)cur.value=fmt(opt.cur);
+    div._no=function(){return unfmt(no.value);};div._name=function(){return nm.value.trim();};
+    div._final=function(){return unfmt(cur.value)+unfmt(add.value);};div._add=function(){return unfmt(add.value);};
+    function refresh(){var st=div.querySelector(".sub-inline");if(!st){st=document.createElement("div");st.className="sub-total sub-inline";st.style.color="var(--item)";div.insertBefore(st,div.querySelector(".x"));}st.textContent="="+fmt(div._final());}
+    [no,cur,add].forEach(function(el){el.addEventListener("input",function(){if(el!==no)commaInput(el);refresh();});});
+    div.querySelector(".x").addEventListener("click",function(){div.remove();if(!itemRows.children.length)addItemRow();});
+    refresh();
+  }
+  document.getElementById("addItem").addEventListener("click",function(){addItemRow();});
+  document.getElementById("itemToLedger").addEventListener("click",function(){
+    var added=0;Array.prototype.forEach.call(itemRows.children,function(div){if(div._no()>0&&div._add()>0){addLedger({type:"item",no:div._no(),name:div._name()||("#"+div._no()),qty:div._final(),restore:div._add()});added++;}});
+    if(!added){toast("번호와 복구수량을 입력해줘");return;}toast(added+"건 장부에 더했어요");
+  });
+
+  /* ===== AS 복구비용 ===== */
+  var feeRows=document.getElementById("feeRows");
+  function feeOptions(kind,sel){return AS_TIERS[kind].map(function(t,i){return '<option value="'+i+'"'+(i===sel?" selected":"")+'>'+t.n+' ('+eok(t.p)+')</option>';}).join("");}
+  function addFeeRow(){
+    var div=document.createElement("div");div.className="row";div.style.gridTemplateColumns="86px 1fr 64px auto";
+    div.innerHTML='<label class="fld"><span class="cap">종류</span><select class="f-kind"><option value="mini">🐹미니펫</option><option value="furni">🖼가구</option></select></label>'+
+      '<label class="fld"><span class="cap">등급</span><select class="f-grade">'+feeOptions("mini",0)+'</select></label>'+
+      '<label class="fld"><span class="cap">갯수</span><input class="num f-qty" inputmode="numeric" placeholder="1"></label>'+
+      '<button class="x" title="삭제">×</button>';
+    feeRows.appendChild(div);
+    var kind=div.querySelector(".f-kind"),grade=div.querySelector(".f-grade"),qty=div.querySelector(".f-qty");
+    div._tier=function(){return AS_TIERS[kind.value][+grade.value];};
+    div._qty=function(){return unfmt(qty.value)||0;};
+    div._line=function(){var t=div._tier();return t?t.p*div._qty():0;};
+    div._label=function(){var t=div._tier();return (kind.value==="mini"?"미니펫 ":"가구 ")+(t?t.n:"")+" "+div._qty()+"개";};
+    kind.addEventListener("change",function(){grade.innerHTML=feeOptions(kind.value,0);recalcFee();});
+    grade.addEventListener("change",recalcFee);
+    qty.addEventListener("input",function(){commaInput(qty);recalcFee();});
+    div.querySelector(".x").addEventListener("click",function(){div.remove();recalcFee();if(!feeRows.children.length)addFeeRow();});
+    recalcFee();
+  }
+  function recalcFee(){
+    var sum=0,lines=[];
+    Array.prototype.forEach.call(feeRows.children,function(div){var line=div._line();sum+=line;
+      var st=div.querySelector(".sub-inline");if(!st){st=document.createElement("div");st.className="sub-total sub-inline";st.style.color="var(--fee)";div.insertBefore(st,div.querySelector(".x"));}st.textContent="🅟"+fmt(line);
+      if(div._qty()>0)lines.push("· "+div._label()+" = "+eok(div._line()));});
+    document.getElementById("feeSum").textContent="🅟 "+fmt(sum);
+    var zone=document.getElementById("feeCmdZone");zone.innerHTML="";
+    if(sum<=0)return;
+    var msg="🧾 AS 복구비용 안내\n"+lines.join("\n")+"\n합계 🅟"+fmt(sum)+"\n\n복구 원하시면 아래 입력 부탁드려요:\n/이체 호이 남 "+sum;
+    var box=document.createElement("div");box.className="cmd-box";
+    box.innerHTML='<code>'+esc(msg)+'</code><button class="copy">안내문 복사</button>';
+    box.querySelector(".copy").addEventListener("click",function(){copy(msg,this);});
+    zone.appendChild(box);
+    var cmd="/이체 호이 남 "+sum;
+    var box2=document.createElement("div");box2.className="cmd-box";
+    box2.innerHTML='<code>'+esc(cmd)+'</code><button class="copy">명령만 복사</button>';
+    box2.querySelector(".copy").addEventListener("click",function(){copy(cmd,this);});
+    zone.appendChild(box2);
+  }
+  document.getElementById("addFee").addEventListener("click",addFeeRow);
+
+  /* ===== 차액 ===== */
+  var dN=document.getElementById("dNormal"),dC=document.getElementById("dCharged"),dQ=document.getElementById("dQty");
+  var diff_total=0,diff_per=0,diff_qty=0;
+  function recalcDiff(){diff_per=unfmt(dN.value)-unfmt(dC.value);diff_qty=unfmt(dQ.value)||0;diff_total=diff_per*diff_qty;
+    document.getElementById("dPer").textContent="🅟"+fmt(diff_per);
+    var tEl=document.getElementById("dTotal");tEl.textContent="🅟 "+fmt(diff_total);tEl.className="v "+(diff_total<0?"al":"pt");}
+  [dN,dC,dQ].forEach(function(el){el.addEventListener("input",function(){commaInput(el);recalcDiff();});});
+  document.getElementById("diffToLedger").addEventListener("click",function(){if(!diff_total){toast("값을 입력해줘");return;}
+    addLedger({type:"point",desc:"차액 복구 (개당 "+fmt(diff_per)+" × "+fmt(diff_qty)+"개)",amount:diff_total});toast("장부에 더했어요");});
+
+  /* ===== 포인트 조정 (회수/추가/직접) ===== */
+  var rAdj=document.getElementById("rAdj");
+  var rMode="sub";
+  var rSeg=document.getElementById("rSeg");
+  Array.prototype.forEach.call(rSeg.querySelectorAll("button"),function(b){
+    b.addEventListener("click",function(){
+      Array.prototype.forEach.call(rSeg.querySelectorAll("button"),function(x){x.classList.remove("on");});
+      b.classList.add("on");rMode=b.dataset.mode;
+      var cap=document.getElementById("rAdjCap");
+      cap.textContent= rMode==="sub"?"회수할 금액": rMode==="add"?"추가할 금액":"설정할 값(절대)";
+      recalcRev();
+    });
+  });
+  function recalcRev(){
+    var adj=unfmt(rAdj.value);
+    var zone=document.getElementById("revCmdZone");zone.innerHTML="";
+    if(adj<=0)return;
+    var nick=cleanNick(document.getElementById("nick").value)||"닉네임";
+    var c = rMode==="sub" ? ("/속성감소 "+nick+" point "+adj)
+          : rMode==="add" ? ("/속성증가 "+nick+" point "+adj)
+          :                 ("/포인트수정 "+nick+" "+adj);
+    var box=document.createElement("div");box.className="cmd-box";box.innerHTML='<code>'+esc(c)+'</code><button class="copy">복사</button>';
+    box.querySelector(".copy").addEventListener("click",function(){copy(c,this);});zone.appendChild(box);
+  }
+  rAdj.addEventListener("input",function(){commaInput(rAdj);recalcRev();});
+
+  /* ===== /정보 파서 ===== */
+  document.getElementById("doParse").addEventListener("click",function(){
+    var txt=document.getElementById("parseInput").value;var res=document.getElementById("parseResult");
+    if(!txt.trim()){res.innerHTML="";toast("먼저 /정보 결과를 붙여넣어줘");return;}
+    var nick="";var nm=txt.match(/\[([^\]]+?)\]\s*님의\s*종합\s*정보/);
+    if(nm)nick=cleanNick(nm[1]);
+    var pt="";var pm=txt.match(/보유\s*포인트[:：]\s*🅟?\s*([\d,]+)/);if(pm)pt=pm[1];
+    var items=[];var re=/^\s*(\d+)\.\s*(.+?)\s*[x×]\s*([\d,]+)\s*$/gm;var m;
+    while((m=re.exec(txt))!==null)items.push({no:m[1],name:m[2].trim(),qty:m[3]});
+    var html="";
+    if(nick||pt){html+='<div class="parsed-head">';if(nick)html+='<span class="nm">'+esc(nick)+'</span>';if(pt)html+='<span class="pt">🅟'+esc(pt)+'</span>';html+='<small>아이템 '+items.length+'종 인식</small></div>';}
+    if(nick){var nf=document.getElementById("nick");if(!nf.value){nf.value=nick;}}
+    renderCmdFromLedger();
+    if(items.length){html+='<ul class="item-list">';
+      items.forEach(function(it){html+='<li><span><span class="no">'+esc(it.no)+'.</span>'+esc(it.name)+'</span>'+
+        '<span style="display:flex;align-items:center;gap:10px"><span class="qy">'+esc(it.qty)+'개</span>'+
+        '<button data-no="'+esc(it.no)+'" data-q="'+esc(it.qty)+'" data-n="'+esc(it.name)+'">아이템 복구로</button></span></li>';});
+      html+='</ul>';}
+    else if(nick||pt){html+='<p class="empty-note">가방 아이템 목록은 인식하지 못했어요. 번호 목록(예: 1. 아이템 x 10)이 포함됐는지 확인해줘.</p>';}
+    else{html+='<p class="empty-note">닉네임/포인트를 찾지 못했어요. /정보 응답 전체를 붙여넣었는지 확인해줘.</p>';}
+    res.innerHTML=html;
+    Array.prototype.forEach.call(res.querySelectorAll(".item-list button"),function(b){
+      b.addEventListener("click",function(){addItemRow({no:b.dataset.no,name:b.dataset.n,cur:unfmt(b.dataset.q)});
+        document.querySelector('.tab[data-tab="item"]').click();toast(b.dataset.n+" 보냄 — 복구수량만 넣어줘");});});
+  });
+
+  /* ===== 장부 ===== */
+  var ledgerData=[];
+  var ledger=document.getElementById("ledger");
+  document.getElementById("ledgerTop").addEventListener("click",function(){ledger.classList.toggle("open");});
+  function addLedger(item){ledgerData.push(item);if(!ledger.classList.contains("open"))ledger.classList.add("open");renderLedger();}
+  function renderLedger(){
+    var ul=document.getElementById("ledgerItems");ul.innerHTML="";var pointSum=0,itemCount=0;
+    ledgerData.forEach(function(it,i){var li=document.createElement("li");
+      if(it.type==="point"){pointSum+=it.amount;
+        li.innerHTML='<span class="desc"><span class="badge pt">포인트</span>'+esc(it.desc)+'</span><span style="display:flex;align-items:center;gap:8px"><span class="amt pt">🅟'+fmt(it.amount)+'</span><button class="x" data-i="'+i+'">×</button></span>';}
+      else{itemCount++;
+        li.innerHTML='<span class="desc"><span class="badge it">아이템</span>'+esc(it.name)+' <span style="color:var(--ink-faint)">#'+it.no+'</span> +'+fmt(it.restore)+'</span><span style="display:flex;align-items:center;gap:8px"><span class="amt it">→'+fmt(it.qty)+'</span><button class="x" data-i="'+i+'">×</button></span>';}
+      ul.appendChild(li);});
+    document.getElementById("ledgerEmpty").style.display=ledgerData.length?"none":"block";
+    document.getElementById("ledgerCount").textContent="· "+ledgerData.length+"건";
+    var gEl=document.getElementById("ledgerGrand");gEl.textContent="🅟 "+fmt(pointSum)+(itemCount?"  +아이템 "+itemCount:"");gEl.style.color=pointSum<0?"var(--alert)":"var(--point)";
+    Array.prototype.forEach.call(ul.querySelectorAll(".x"),function(b){b.addEventListener("click",function(){ledgerData.splice(+b.dataset.i,1);renderLedger();});});
+    renderCmdFromLedger();
+  }
+  function buildCmds(){
+    var nick=cleanNick(document.getElementById("nick").value)||"닉네임";
+    var pointSum=0,cmds=[];
+    ledgerData.forEach(function(it){if(it.type==="point")pointSum+=it.amount;});
+    if(pointSum>0)cmds.push("/속성증가 "+nick+" point "+pointSum);
+    else if(pointSum<0)cmds.push("/속성감소 "+nick+" point "+(-pointSum));
+    ledgerData.forEach(function(it){if(it.type==="item")cmds.push("/가방속성 "+nick+" "+it.no+" "+it.qty);});
+    return {cmds:cmds,pointSum:pointSum,nick:nick};
+  }
+  function renderCmdFromLedger(){
+    var zone=document.getElementById("cmdZone");zone.innerHTML="";if(!ledgerData.length)return;
+    var b=buildCmds();
+    b.cmds.forEach(function(c){var box=document.createElement("div");box.className="cmd-box";box.innerHTML='<code>'+esc(c)+'</code><button class="copy">복사</button>';box.querySelector(".copy").addEventListener("click",function(){copy(c,this);});zone.appendChild(box);});
+  }
+  document.getElementById("nick").addEventListener("input",function(){renderCmdFromLedger();recalcRev();});
+  document.getElementById("copyAll").addEventListener("click",function(){if(!ledgerData.length){toast("장부가 비어있어");return;}copy(buildCmds().cmds.join("\n"),null);});
+  document.getElementById("clearLedger").addEventListener("click",function(){if(!ledgerData.length)return;ledgerData=[];renderLedger();toast("장부를 비웠어요");});
+
+  /* 복사 + 토스트 */
+  function copy(text,btn){var done=function(){if(btn){btn.classList.add("done");var o=btn.textContent;btn.textContent="복사됨";setTimeout(function(){btn.classList.remove("done");btn.textContent=o;},1400);}toast("복사했어요");};
+    if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(text).then(done,function(){fallback(text,done);});}else fallback(text,done);}
+  function fallback(text,cb){var ta=document.createElement("textarea");ta.value=text;ta.style.position="fixed";ta.style.opacity="0";document.body.appendChild(ta);ta.select();try{document.execCommand("copy");}catch(e){}document.body.removeChild(ta);cb&&cb();}
+  var toastEl=document.getElementById("toast"),toastT;
+  function toast(msg){toastEl.textContent=msg;toastEl.classList.add("show");clearTimeout(toastT);toastT=setTimeout(function(){toastEl.classList.remove("show");},1600);}
+
+  /* 초기화 */
+  renderPresets();addGachaRow();addItemRow();addFeeRow();renderLedger();
+})();
+</script>
+</body>
+</html>
